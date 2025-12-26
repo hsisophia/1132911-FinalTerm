@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1132911-FinalTerm</title>
+    <style>
+        :root {
+            /* == 配色系統：日式清雅 == */
+            --bg-page: #f0f2f5;
+            --bg-panel: #ffffff;
+            --text-primary: #2d3436;
+            --text-secondary: #636e72;
+            
+            /* 棋盤木紋色 */
+            --board-base: #eab768;
+            --board-grain: #d4a053;
+            
+            /* 功能色 */
+            --accent-red: #ff6b6b;
+            --accent-green: #26de81;
+            --accent-blue: #4b7bec;
+            --accent-orange: #fd9644;
+            
+            /* 陰影系統 */
+            --shadow-soft: 0 10px 30px rgba(0,0,0,0.08);
+            --shadow-board: 0 25px 50px -12px rgba(109, 78, 25, 0.4);
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-page);
+            /* 模擬一點紙張紋理 */
+            background-image: radial-gradient(#e6e9ec 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 40px;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* === 棋盤區域：實木質感 === */
+        .board-wrapper {
+            position: relative;
+            padding: 12px;
+            border-radius: 6px;
+            /* 擬真木頭漸層 */
+            background: linear-gradient(135deg, var(--board-base) 0%, var(--board-grain) 100%);
+            box-shadow: 
+                var(--shadow-board),
+                inset 0 0 0 1px rgba(255,255,255,0.3), /* 高光邊緣 */
+                0 0 0 4px #8c6028; /* 深色木框 */
+            transition: all 0.3s ease;
+        }
+
+        /* 警告特效：內發光呼吸燈 */
+        .board-warning {
+            box-shadow: 0 0 0 4px #ff6b6b, 0 0 30px rgba(255, 107, 107, 0.6) !important;
+            animation: pulse-border 1.5s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { border-color: rgba(255, 107, 107, 1); }
+            50% { border-color: rgba(255, 107, 107, 0.5); }
+            100% { border-color: rgba(255, 107, 107, 1); }
+        }
+
+        canvas {
+            display: block;
+            border-radius: 2px;
+            cursor: pointer;
+            /* 讓棋盤線條稍微柔和一點 */
+            filter: contrast(1.05);
+        }
+
+        /* === 控制面板：白卡片風格 === */
+        .info-panel {
+            width: 280px;
+            padding: 30px;
+            background: var(--bg-panel);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: var(--shadow-soft);
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+
+        /* 狀態列 */
+        .status-box {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            padding: 12px;
+            text-align: center;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+
+        .atari-alert {
+            color: #e74c3c !important;
+            background: #fdeaea !important;
+            border-color: #e74c3c !important;
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both infinite;
+            transform: translate3d(0, 0, 0);
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* 提子數據 */
+        .captures {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        
+        .capture-item {
+            flex: 1;
+            background: #f1f2f6;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .capture-count {
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-top: 4px;
+            color: var(--text-primary);
+        }
+
+        .stone-icon {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-bottom: 4px;
+        }
+        .stone-black { background: #2d3436; border: 2px solid #b2bec3; }
+        .stone-white { background: #fff; border: 2px solid #b2bec3; }
+
+        /* === 按鈕設計：扁平化簡約風 === */
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            width: 100%;
+            margin-bottom: 10px;
+            color: white;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        .btn-pass { background: var(--accent-blue); }
+        .btn-pass:hover { background: #3867d6; }
+
+        .btn-calc { background: var(--accent-green); }
+        .btn-calc:hover { background: #20bf6b; }
+
+        .btn-confirm { background: #a55eea; display: none; }
+        
+        .btn-reset { 
+            background: transparent; 
+            border: 2px solid #dfe6e9; 
+            color: #b2bec3; 
+            box-shadow: none;
+        }
+        .btn-reset:hover { 
+            border-color: var(--accent-red);
+            color: var(--accent-red);
+        }
+
+        /* === 底部說明文字 === */
+        .helper-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-align: center;
+            border-top: 1px solid #dfe6e9;
+            padding-top: 15px;
+            line-height: 1.8;
+        }
+
+        /* === 彈出視窗：簡約風 === */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(45, 52, 54, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            width: 320px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+
+        /* RWD */
+        @media (max-width: 900px) {
+            .game-container {
+                flex-direction: column;
+                padding: 10px;
+            }
+            .info-panel {
+                width: 100%;
+                max-width: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="boardWrapper" class="board-wrapper">
+            <canvas id="board" width="600" height="600"></canvas>
+        </div>
+
+        <div class="info-panel">
+            <div id="statusMsg" class="status-box">黑方落子</div>
+            
+            <div class="captures">
+                <div class="capture-item">
+                    <span class="stone-icon stone-black"></span>
+                    <span style="font-size:0.8rem; color:#b2bec3">黑方提子</span>
+                    <span id="capBlack" class="capture-count">0</span>
+                </div>
+                <div class="capture-item">
+                    <span class="stone-icon stone-white"></span>
+                    <span style="font-size:0.8rem; color:#b2bec3">白方提子</span>
+                    <span id="capWhite" class="capture-count">0</span>
+                </div>
+            </div>
+
+            <div style="margin-top:10px;">
+                <button class="btn-pass" onclick="game.pass()">虛手 (Pass)</button>
+                <button id="btnFinish" class="btn-calc" onclick="game.initiateScoring()">結束 / 點目</button>
+                <button id="btnConfirmDead" class="btn-confirm" onclick="game.finishScoring()">確認結算</button>
+                <button class="btn-reset" onclick="game.reset()">重新開始</button>
+            </div>
+            
+            <div class="helper-text">
+                <span style="color:var(--accent-orange)">●</span> AI 風格：極度貪吃與好戰<br>
+                <span style="color:var(--accent-red)">●</span> 紅色閃爍代表被叫吃
+            </div>
+        </div>
+    </div>
+
+    <div id="resultModal" class="modal">
+        <div class="modal-content">
+            <h2 style="color:#2d3436; margin-bottom:15px;">對局結果</h2>
+            <div id="finalScoreText" style="line-height:1.8; font-size:1.1rem; text-align: left; padding: 0 10px; color:#636e72;"></div>
+            <button onclick="document.getElementById('resultModal').style.display='none'" style="background:#2d3436; color:#fff; margin-top:25px;">關閉</button>
+        </div>
+    </div>
+
+<script>
+// ==========================================
+//  JavaScript 邏輯完全未更動，保持原樣
+// ==========================================
+class GoGame {
+    constructor() {
+        this.canvas = document.getElementById('board');
+        this.ctx = this.canvas.getContext('2d');
+        this.size = 19;
+        this.padding = 30;
+        this.gridSize = (this.canvas.width - 2 * this.padding) / (this.size - 1);
+        
+        this.board = [];
+        this.captures = { 1: 0, 2: 0 }; 
+        this.currentPlayer = 1; 
+        this.gameState = 'PLAY'; 
+        
+        this.animatingStones = []; 
+        this.hoverData = null;     
+        this.atariStones = [];     // 記錄被叫吃的棋子
+        this.deadStonesMap = [];   
+        this.territoryMap = [];    
+
+        this.setupEvents();
+        this.reset();
+        
+        this.loop = this.loop.bind(this);
+        requestAnimationFrame(this.loop);
+    }
+
+    reset() {
+        this.board = Array(this.size).fill().map(() => Array(this.size).fill(0));
+        this.deadStonesMap = Array(this.size).fill().map(() => Array(this.size).fill(false));
+        this.territoryMap = Array(this.size).fill().map(() => Array(this.size).fill(0));
+        this.captures = { 1: 0, 2: 0 };
+        this.currentPlayer = 1;
+        this.gameState = 'PLAY';
+        this.atariStones = [];
+        this.animatingStones = [];
+        
+        document.getElementById('btnFinish').style.display = 'block';
+        document.getElementById('btnConfirmDead').style.display = 'none';
+        document.getElementById('boardWrapper').classList.remove('board-warning'); // 重置警告效果
+        this.setStatus("輪到黑棋", "var(--text-primary)"); // UI適配顏色
+        this.updateUI();
+    }
+
+    setupEvents() {
+        this.canvas.addEventListener('mousedown', (e) => {
+            const {x, y} = this.getGridFromEvent(e);
+            if (x < 0 || x >= this.size || y < 0 || y >= this.size) return;
+
+            if (this.gameState === 'PLAY') {
+                if (this.currentPlayer === 1) this.playMove(x, y);
+            } else if (this.gameState === 'MARK_DEAD') {
+                this.toggleManualDead(x, y);
+            }
+        });
+
+        this.canvas.addEventListener('mousemove', (e) => {
+            if (this.gameState !== 'PLAY') {
+                this.hoverData = null;
+                return;
+            }
+            const {x, y} = this.getGridFromEvent(e);
+            
+            if (x >= 0 && x < this.size && y >= 0 && y < this.size && this.board[y][x] !== 0) {
+                const color = this.board[y][x];
+                const groupData = this.getGroup(x, y, color);
+                this.hoverData = groupData;
+            } else {
+                this.hoverData = null;
+            }
+        });
+
+        this.canvas.addEventListener('mouseleave', () => {
+            this.hoverData = null;
+        });
+    }
+
+    getGridFromEvent(e) {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = Math.round((e.clientX - rect.left - this.padding) / this.gridSize);
+        const y = Math.round((e.clientY - rect.top - this.padding) / this.gridSize);
+        return {x, y};
+    }
+
+    loop() {
+        this.draw(); 
+        if (this.animatingStones.length > 0) {
+            this.animatingStones = this.animatingStones.filter(s => s.alpha > 0.05);
+            this.animatingStones.forEach(s => {
+                s.scale *= 0.85; 
+                s.alpha *= 0.85; 
+            });
+        }
+        requestAnimationFrame(this.loop);
+    }
+
+    playMove(x, y) {
+        if (this.board[y][x] !== 0) return;
+        
+        const moveResult = this.tryMove(x, y, this.currentPlayer);
+        if (!moveResult.success) {
+            if (moveResult.reason === 'suicide') alert("禁手：禁止自殺");
+            return;
+        }
+
+        this.executeMove(x, y, this.currentPlayer, moveResult);
+
+        this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+        this.updateAtariStatus(); // 這裡抽離出一個專門更新狀態的函數
+
+        if (this.currentPlayer === 2) {
+            // AI 思考
+            // 如果 AI 沒被叫吃，顯示思考中；如果被叫吃，保留 AI 叫吃警告
+            if(!this.isAtari(2)) {
+                this.setStatus("AI 思考中...", "#e74c3c");
+            }
+            setTimeout(() => this.aiTurn(), 50);
+        } else {
+            // 輪到玩家，如果玩家被叫吃，updateAtariStatus 會處理警告
+            if (!this.isAtari(1)) {
+                this.setStatus("輪到黑棋", "var(--text-primary)");
+            }
+        }
+    }
+
+    executeMove(x, y, color, result) {
+        this.board[y][x] = color;
+        
+        if (result.captured.length > 0) {
+            result.captured.forEach(pt => {
+                const capturedColor = this.board[pt.y][pt.x];
+                this.animatingStones.push({
+                    x: pt.x, y: pt.y, 
+                    color: capturedColor, 
+                    scale: 1.0, 
+                    alpha: 1.0
+                });
+                this.board[pt.y][pt.x] = 0;
+            });
+            this.captures[color] += result.captured.length;
+        }
+        
+        this.updateUI();
+    }
+
+    // 新增：判斷某方是否處於叫吃狀態的輔助函數
+    isAtari(color) {
+        return this.atariStones.length > 0 && this.atariStones[0].color === color;
+    }
+
+    // 優化：更新叫吃狀態和視覺警報
+    updateAtariStatus() {
+        this.atariStones = [];
+        let visited = new Set();
+        
+        for(let y=0; y<this.size; y++) {
+            for(let x=0; x<this.size; x++) {
+                if(this.board[y][x] !== 0 && !visited.has(`${x},${y}`)) {
+                    const group = this.getGroup(x, y, this.board[y][x]);
+                    group.stones.forEach(s => visited.add(`${s.x},${s.y}`));
+                    
+                    if (group.liberties === 1) {
+                        group.stones.forEach(s => {
+                            this.atariStones.push({x: s.x, y: s.y, color: this.board[y][x]});
+                        });
+                    }
+                }
+            }
+        }
+
+        const wrapper = document.getElementById('boardWrapper');
+        
+        // 檢查黑棋(玩家)是否被叫吃
+        if (this.isAtari(1)) {
+            this.setStatus("⚠️ 危險：你的棋子被叫吃了!", "#d63031", true);
+            wrapper.classList.add('board-warning'); // 開啟紅框閃爍
+        } 
+        // 檢查白棋(AI)是否被叫吃
+        else if (this.isAtari(2)) {
+            this.setStatus("AI 陷入叫吃!", "var(--text-primary)");
+            wrapper.classList.remove('board-warning'); // AI 被叫吃不需要玩家緊張
+        } 
+        else {
+            wrapper.classList.remove('board-warning');
+        }
+    }
+
+    tryMove(x, y, color) {
+        let original = this.board[y][x];
+        this.board[y][x] = color;
+        
+        const opponent = color === 1 ? 2 : 1;
+        let captured = [];
+        let neighbors = [[0,1], [0,-1], [1,0], [-1,0]];
+        
+        neighbors.forEach(([dx, dy]) => {
+            let nx = x + dx, ny = y + dy;
+            if (this.isOnBoard(nx, ny) && this.board[ny][nx] === opponent) {
+                let group = this.getGroup(nx, ny, opponent);
+                if (group.liberties === 0) {
+                    captured.push(...group.stones);
+                }
+            }
+        });
+
+        let selfGroup = this.getGroup(x, y, color);
+        let suicide = false;
+        if (selfGroup.liberties === 0 && captured.length === 0) {
+            suicide = true;
+        }
+
+        this.board[y][x] = original; 
+
+        if (suicide) return { success: false, reason: 'suicide' };
+        return { success: true, captured: captured };
+    }
+
+    // ================== AI 邏輯核心 (瘋狗回歸版) ==================
+    aiTurn() {
+        if (this.gameState !== 'PLAY') return;
+
+        const aiColor = 2;
+        const playerColor = 1;
+
+        let candidates = new Set();
+        [3,9,15].forEach(r => [3,9,15].forEach(c => {
+             if (this.board[r][c] === 0) candidates.add(`${c},${r}`);
+        }));
+
+        for(let y=0; y<this.size; y++){
+            for(let x=0; x<this.size; x++){
+                if(this.board[y][x] !== 0) { 
+                    for(let dy=-2; dy<=2; dy++){
+                        for(let dx=-2; dx<=2; dx++){
+                            let nx=x+dx, ny=y+dy;
+                            if(this.isOnBoard(nx,ny) && this.board[ny][nx] === 0) {
+                                candidates.add(`${nx},${ny}`);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        if(candidates.size === 0) candidates.add(`9,9`);
+
+        let movesList = Array.from(candidates).map(s => {
+            let [x, y] = s.split(',').map(Number);
+            return {x, y};
+        });
+
+        let bestMove = null;
+        let bestScore = -Infinity;
+
+        for (let m of movesList) {
+            let score = this.evaluateMoveAggressive(m.x, m.y, aiColor, playerColor);
+            score += Math.random() * 10; 
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = m;
+            }
+        }
+
+        if (bestMove && bestScore > -90000) {
+            const check = this.tryMove(bestMove.x, bestMove.y, aiColor);
+            if(check.success) {
+                this.executeMove(bestMove.x, bestMove.y, aiColor, check);
+            } else {
+                this.pass();
+            }
+        } else {
+            this.pass();
+        }
+        
+        this.currentPlayer = 1;
+        this.updateAtariStatus(); // AI 下完後，再次檢查狀態
+        
+        // 如果玩家沒被叫吃，才顯示輪到黑棋，否則保留 updateAtariStatus 的警告
+        if (!this.isAtari(1)) {
+             this.setStatus("輪到黑棋", "var(--text-primary)");
+        }
+    }
+
+    evaluateMoveAggressive(x, y, aiColor, playerColor) {
+        const result = this.tryMove(x, y, aiColor);
+        if (!result.success) return -Infinity; 
+
+        let score = 0;
+        
+        // [貪吃]
+        if (result.captured.length > 0) {
+            score += 50000 * result.captured.length; 
+            if (result.captured.length >= 3) score += 100000;
+        }
+
+        this.board[y][x] = aiColor; 
+
+        // [進攻]
+        let neighbors = [[0,1], [0,-1], [1,0], [-1,0]];
+        neighbors.forEach(([dx, dy]) => {
+            let nx = x + dx, ny = y + dy;
+            if (this.isOnBoard(nx, ny) && this.board[ny][nx] === playerColor) {
+                let enemyGroup = this.getGroup(nx, ny, playerColor);
+                if (enemyGroup.liberties === 1) score += 5000; // 叫吃
+                else if (enemyGroup.liberties === 2) score += 1000; // 壓迫
+                score += 200; // 貼身
+            }
+        });
+
+        // [防守] - 瘋狗也怕死
+        let selfGroup = this.getGroup(x, y, aiColor);
+        if (selfGroup.liberties === 1) score -= 8000;
+        else if (selfGroup.liberties === 2) score -= 100;
+        else score += selfGroup.liberties * 10;
+
+        // [位置]
+        let nearEnemy = false;
+        neighbors.forEach(([dx, dy]) => {
+            let nx = x + dx, ny = y + dy;
+            if (this.isOnBoard(nx, ny) && this.board[ny][nx] === playerColor) nearEnemy = true;
+        });
+        if (nearEnemy) score += 150;
+
+        this.board[y][x] = 0; 
+        return score;
+    }
+    // =========================================================================
+
+    getGroup(sx, sy, color) {
+        let stack = [{x: sx, y: sy}];
+        let stones = [];
+        let visited = new Set();
+        let liberties = new Set();
+        visited.add(`${sx},${sy}`);
+
+        while (stack.length > 0) {
+            let {x, y} = stack.pop();
+            stones.push({x, y});
+            let dirs = [[0,1], [0,-1], [1,0], [-1,0]];
+            for (let [dx, dy] of dirs) {
+                let nx = x + dx, ny = y + dy;
+                if (this.isOnBoard(nx, ny)) {
+                    if (this.board[ny][nx] === 0) liberties.add(`${nx},${ny}`);
+                    else if (this.board[ny][nx] === color && !visited.has(`${nx},${ny}`)) {
+                        visited.add(`${nx},${ny}`);
+                        stack.push({x: nx, y: ny});
+                    }
+                }
+            }
+        }
+        let libertiesArr = [];
+        liberties.forEach(s => {
+            let [lx, ly] = s.split(',').map(Number);
+            libertiesArr.push({x: lx, y: ly});
+        });
+        
+        return { stones, liberties: liberties.size, libertyPoints: libertiesArr };
+    }
+
+    isOnBoard(x, y) { return x >= 0 && x < this.size && y >= 0 && y < this.size; }
+
+    pass() {
+        if (this.currentPlayer === 1) {
+            this.currentPlayer = 2;
+            this.setStatus("AI 思考中...", "#e74c3c");
+            setTimeout(() => {
+                if (confirm("是否結束並進入點目？")) {
+                    this.initiateScoring();
+                } else {
+                    this.aiTurn(); 
+                }
+            }, 300);
+        }
+    }
+
+    setStatus(msg, color, isWarning = false) {
+        const el = document.getElementById('statusMsg');
+        el.textContent = msg;
+        el.style.color = color;
+        if(isWarning) el.classList.add('atari-alert');
+        else el.classList.remove('atari-alert');
+    }
+
+    updateUI() {
+        document.getElementById('capBlack').textContent = this.captures[1];
+        document.getElementById('capWhite').textContent = this.captures[2];
+    }
+
+    draw() {
+        this.ctx.clearRect(0,0,this.canvas.width, this.canvas.height);
+
+        // 背景：木紋
+        let gradient = this.ctx.createRadialGradient(
+            this.canvas.width / 2, this.canvas.height / 2, 50,
+            this.canvas.width / 2, this.canvas.height / 2, 400
+        );
+        gradient.addColorStop(0, "#eab768"); // 更亮的木頭色
+        gradient.addColorStop(1, "#d4a053"); // 稍微深一點
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        // 線條 (顏色要比背景深)
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = "#5e4020"; 
+        this.ctx.lineWidth = 1;
+        for (let i = 0; i < this.size; i++) {
+            let p = this.padding + i * this.gridSize;
+            this.ctx.moveTo(this.padding, p);
+            this.ctx.lineTo(this.canvas.width - this.padding, p);
+            this.ctx.moveTo(p, this.padding);
+            this.ctx.lineTo(p, this.canvas.height - this.padding);
+        }
+        this.ctx.stroke();
+
+        // 星位
+        this.ctx.fillStyle = "#3e2723";
+        [3,9,15].forEach(r => [3,9,15].forEach(c => {
+            let sx = this.padding + c*this.gridSize;
+            let sy = this.padding + r*this.gridSize;
+            this.ctx.beginPath();
+            this.ctx.arc(sx, sy, 3.5, 0, 6.28);
+            this.ctx.fill();
+        }));
+
+        // 棋子
+        for (let y = 0; y < this.size; y++) {
+            for (let x = 0; x < this.size; x++) {
+                let val = this.board[y][x];
+                if (val !== 0) {
+                    let isMarkedDead = (this.gameState === 'FINISHED' || this.gameState === 'MARK_DEAD') ? this.deadStonesMap[y][x] : false;
+                    this.drawStone(x, y, val, 1, 1, isMarkedDead);
+                }
+            }
+        }
+
+        // 動畫
+        this.animatingStones.forEach(s => {
+            this.drawStone(s.x, s.y, s.color, s.scale, s.alpha, false);
+        });
+
+        // Hover
+        if (this.hoverData) {
+            this.drawHoverEffect();
+        }
+
+        // Atari Warning (強化繪製)
+        if (this.gameState === 'PLAY') {
+            const time = Date.now() / 200; 
+            const pulse = 1 + Math.sin(time) * 0.2; // 脈衝幅度加大
+            this.atariStones.forEach(s => {
+                this.drawAtariMarker(s.x, s.y, pulse);
+            });
+        }
+
+        // 領地
+        if (this.gameState === 'FINISHED') {
+            this.drawTerritory();
+        }
+    }
+
+    drawStone(x, y, color, scale, alpha, isGhost) {
+        const cx = this.padding + x * this.gridSize;
+        const cy = this.padding + y * this.gridSize;
+        const r = (this.gridSize * 0.46) * scale;
+
+        this.ctx.save();
+        this.ctx.globalAlpha = isGhost ? 0.3 : alpha;
+
+        if (!isGhost && alpha > 0.8) {
+            this.ctx.shadowColor = "rgba(0,0,0,0.4)";
+            this.ctx.shadowBlur = 4 * scale;
+            this.ctx.shadowOffsetX = 2 * scale;
+            this.ctx.shadowOffsetY = 2 * scale;
+        }
+
+        this.ctx.beginPath();
+        this.ctx.arc(cx, cy, r, 0, 6.28);
+
+        let grad = this.ctx.createRadialGradient(cx - r/3, cy - r/3, r/10, cx, cy, r);
+        if (color === 1) { 
+            // 黑棋：更深的黑
+            grad.addColorStop(0, "#555"); grad.addColorStop(1, "#111"); 
+        } else { 
+            // 白棋：蛤碁石質感
+            grad.addColorStop(0, "#fff"); grad.addColorStop(1, "#ddd"); 
+        }
+
+        this.ctx.fillStyle = grad;
+        this.ctx.fill();
+        this.ctx.restore();
+    }
+
+    drawHoverEffect() {
+        if (!this.hoverData) return;
+        this.ctx.save();
+        this.ctx.strokeStyle = "rgba(46, 204, 113, 0.8)"; // 綠色
+        this.ctx.lineWidth = 2;
+        this.hoverData.stones.forEach(s => {
+            const cx = this.padding + s.x * this.gridSize;
+            const cy = this.padding + s.y * this.gridSize;
+            this.ctx.beginPath();
+            this.ctx.arc(cx, cy, this.gridSize * 0.48, 0, Math.PI * 2);
+            this.ctx.stroke();
+        });
+
+        this.ctx.fillStyle = "#2ecc71"; 
+        this.hoverData.libertyPoints.forEach(p => {
+            const px = this.padding + p.x * this.gridSize;
+            const py = this.padding + p.y * this.gridSize;
+            this.ctx.beginPath();
+            this.ctx.arc(px, py, 4, 0, Math.PI * 2);
+            this.ctx.fill();
+        });
+        this.ctx.restore();
+    }
+
+    // 優化：更明顯的叫吃標記
+    drawAtariMarker(x, y, pulse) {
+        const cx = this.padding + x * this.gridSize;
+        const cy = this.padding + y * this.gridSize;
+        
+        this.ctx.save();
+        
+        // 1. 半透明紅色填充 (覆蓋棋子)
+        this.ctx.fillStyle = `rgba(255, 107, 107, 0.5)`;
+        this.ctx.beginPath();
+        this.ctx.arc(cx, cy, this.gridSize * 0.45, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // 2. 外部脈衝圈
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = `rgba(255, 107, 107, ${1.0 / pulse})`; 
+        this.ctx.lineWidth = 3;
+        this.ctx.arc(cx, cy, this.gridSize * 0.55 * pulse, 0, Math.PI * 2); // 圈圈比棋子大一點
+        this.ctx.stroke();
+        
+        this.ctx.restore();
+    }
+
+    drawTerritory() {
+        for (let y = 0; y < this.size; y++) {
+            for (let x = 0; x < this.size; x++) {
+                let owner = this.territoryMap[y][x];
+                if (owner !== 0 && this.board[y][x] === 0) {
+                    const cx = this.padding + x * this.gridSize;
+                    const cy = this.padding + y * this.gridSize;
+                    const size = this.gridSize * 0.2;
+                    this.ctx.fillStyle = (owner === 1) ? "#000" : "#fff";
+                    this.ctx.fillRect(cx - size, cy - size, size * 2, size * 2);
+                    if(owner === 2) {
+                        this.ctx.strokeStyle = "#333";
+                        this.ctx.strokeRect(cx - size, cy - size, size * 2, size * 2);
+                    }
+                }
+            }
+        }
+    }
+
+    initiateScoring() {
+        this.gameState = 'MARK_DEAD';
+        this.setStatus("點目模式：請點擊死棋", "#e74c3c");
+        document.getElementById('btnFinish').style.display = 'none';
+        document.getElementById('btnConfirmDead').style.display = 'block';
+        
+        // 點目模式關閉警告
+        this.atariStones = []; 
+        document.getElementById('boardWrapper').classList.remove('board-warning');
+        
+        this.hoverData = null; 
+    }
+
+    toggleManualDead(x, y) {
+        let val = this.board[y][x];
+        if (val === 1 || val === 2) {
+            this.deadStonesMap[y][x] = !this.deadStonesMap[y][x];
+        }
+    }
+
+    finishScoring() {
+        let calcBoard = this.board.map(row => [...row]);
+        let extraBlackCaptures = 0;
+        let extraWhiteCaptures = 0;
+
+        for(let y=0; y<this.size; y++){
+            for(let x=0; x<this.size; x++){
+                if(this.deadStonesMap[y][x]) {
+                    const color = calcBoard[y][x];
+                    calcBoard[y][x] = 0; 
+                    if (color === 1) extraWhiteCaptures++; 
+                    else extraBlackCaptures++; 
+                }
+            }
+        }
+
+        this.territoryMap = Array(this.size).fill().map(() => Array(this.size).fill(0));
+        let blackTerritory = 0;
+        let whiteTerritory = 0;
+        let visited = new Set();
+
+        for(let y=0; y<this.size; y++){
+            for(let x=0; x<this.size; x++){
+                if(calcBoard[y][x] === 0 && !visited.has(`${x},${y}`)) {
+                    let region = [];
+                    let q = [{x, y}];
+                    visited.add(`${x},${y}`);
+                    let touchBlack = false, touchWhite = false;
+
+                    while(q.length){
+                        let curr = q.pop();
+                        region.push(curr);
+                        let dirs = [[0,1], [0,-1], [1,0], [-1,0]];
+                        for(let [dx, dy] of dirs){
+                            let nx = curr.x+dx, ny = curr.y+dy;
+                            if(this.isOnBoard(nx, ny)){
+                                let val = calcBoard[ny][nx];
+                                if(val === 0){
+                                    if(!visited.has(`${nx},${ny}`)){
+                                        visited.add(`${nx},${ny}`);
+                                        q.push({x:nx, y:ny});
+                                    }
+                                } else if (val === 1) touchBlack = true;
+                                else if (val === 2) touchWhite = true;
+                            }
+                        }
+                    }
+
+                    let owner = 0;
+                    if(touchBlack && !touchWhite) { owner = 1; blackTerritory += region.length; }
+                    else if(!touchBlack && touchWhite) { owner = 2; whiteTerritory += region.length; }
+                    
+                    region.forEach(pt => this.territoryMap[pt.y][pt.x] = owner);
+                }
+            }
+        }
+
+        const komi = 6.5;
+        const totalBlack = blackTerritory + this.captures[1] + extraBlackCaptures;
+        const totalWhite = whiteTerritory + this.captures[2] + extraWhiteCaptures + komi;
+        
+        let resultHTML = `
+            <div style="display:flex; justify-content:space-between; margin-bottom:10px; border-bottom:1px solid #dfe6e9; padding-bottom:10px;">
+                <span>黑棋</span> <span>白棋</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <span>地: ${blackTerritory}</span> <span>地: ${whiteTerritory}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                <span>子: ${this.captures[1] + extraBlackCaptures}</span> <span>子: ${this.captures[2] + extraWhiteCaptures}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px; color:#b2bec3;">
+                <span>貼目: 0</span> <span>貼目: ${komi}</span>
+            </div>
+            <div style="font-size:1.3rem; font-weight:bold; border-top:1px solid #dfe6e9; padding-top:10px; display:flex; justify-content:space-between; color:#2d3436;">
+                <span>總分: ${totalBlack}</span> <span>總分: ${totalWhite}</span>
+            </div>
+            <h3 style="margin-top:20px; font-size:1.5rem; color:${totalBlack > totalWhite ? '#2d3436' : '#2d3436'}">
+                ${totalBlack > totalWhite ? "黑棋勝" : "白棋勝"} ${Math.abs(totalBlack - totalWhite)} 目
+            </h3>
+        `;
+        
+        document.getElementById('finalScoreText').innerHTML = resultHTML;
+        document.getElementById('resultModal').style.display = 'flex';
+        
+        this.gameState = 'FINISHED';
+    }
+}
+const game = new GoGame();
+</script>
+</body>
+</html>
